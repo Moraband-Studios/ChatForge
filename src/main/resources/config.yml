@@ -1,0 +1,14 @@
+# ChatForge Configuration
+# Interval in minutes for announcements
+announcement-interval: 5
+
+# Channel for announcements: chat, actionbar, title, bossbar
+channel: chat
+
+# List of announcements to cycle through
+announcements:
+  - "<gradient:#ff0000:#ffff00>Welcome to the server!</gradient> <hover:show_text:'<red>Server Stats</red>\nOnline: %online%\nTPS: %tps%\nMemory: %memory% MB'>Hover for stats</hover>"
+  - "<#00ff00>Enjoy your stay!</#00ff00>"
+
+# Permission for admin commands
+admin-permission: "chatforge.admin"

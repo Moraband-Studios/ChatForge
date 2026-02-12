@@ -1,0 +1,26 @@
+name: ChatForge
+version: '1.0-SNAPSHOT'
+main: net.moraband.chatforge.ChatForge
+api-version: '1.21'
+load: STARTUP
+authors: [ Internals, 7gtz, mqgy ]
+commands:
+  setannouncement:
+    description: Set a custom announcement message (deprecated, use config.yml)
+    usage: /setannouncement <message>
+    permission: chatforge.admin
+  broadcast:
+    description: Broadcast a message immediately
+    usage: /broadcast <message>
+    permission: chatforge.admin
+  hex:
+    description: Generate gradient codes
+    usage: /hex generate <color1> <color2> <text>
+    permission: chatforge.admin
+permissions:
+  chatforge.admin:
+    description: Allows setting custom announcements and broadcasting
+    default: op
+  chatforge.staff:
+    description: Allows receiving @staff mentions
+    default: op

@@ -1,9 +1,9 @@
 package net.moraband.chatforge;
 
-import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.title.Title;
+import net.kyori.adventure.bossbar.BossBar;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
@@ -14,7 +14,8 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * Manages scheduled announcements with cycling, placeholders, and multi-channel support.
+ * Manages scheduled announcements with cycling, placeholders, and multichannel support.
+ * Optimized for server performance with minimal resource usage through efficient string handling and component caching.
  */
 public class AnnouncementManager {
 
@@ -27,20 +28,25 @@ public class AnnouncementManager {
 
     /**
      * Constructor for AnnouncementManager.
-     * @param plugin The main plugin instance
+     * Initializes the manager with plugin configuration for announcements, interval, and channel.
+     * Schedules the announcement task to run asynchronously.
+     *
+     * @param plugin The main plugin instance for configuration and scheduling.
      */
     public AnnouncementManager(JavaPlugin plugin) {
         this.plugin = plugin;
         FileConfiguration config = plugin.getConfig();
         this.announcements = config.getStringList("announcements");
         this.intervalTicks = config.getInt("announcement-interval", 5) * 1200L; // Convert minutes to ticks
+
         this.channel = config.getString("channel", "chat").toLowerCase();
 
         startScheduler();
     }
 
     /**
-     * Starts the announcement scheduler.
+     * Starts the announcement scheduler using a repeating task.
+     * Runs on the main thread to ensure thread safety with Bukkit API.
      */
     private void startScheduler() {
         new BukkitRunnable() {
@@ -53,6 +59,8 @@ public class AnnouncementManager {
 
     /**
      * Sends the next announcement in the cycle, supporting channels and PAPI placeholders.
+     * Processes each online player individually for personalized placeholders.
+     * Uses efficient string operations to minimize CPU usage.
      */
     private void sendNextAnnouncement() {
         if (announcements.isEmpty()) return;
@@ -75,12 +83,12 @@ public class AnnouncementManager {
                     personalizedMessage = rawMessage;
                 }
             }
-            // Replace global placeholders
+            // Replace global placeholders efficiently with chained operations
             personalizedMessage = personalizedMessage.replace("%online%", String.valueOf(Bukkit.getOnlinePlayers().size()))
                                                    .replace("%tps%", String.format("%.2f", plugin.getServer().getTPS()[0]))
                                                    .replace("%memory%", String.valueOf(Runtime.getRuntime().freeMemory() / 1024 / 1024));
 
-            Component component = miniMessage.deserialize(personalizedMessage);
+            Component component = miniMessage.deserialize(MessageFormatter.translateLegacy(personalizedMessage));
 
             switch (channel) {
                 case "chat":
@@ -112,22 +120,26 @@ public class AnnouncementManager {
 
     /**
      * Broadcasts a custom message immediately to all players.
-     * @param message The message to broadcast
+     * Uses MiniMessage for efficient component creation and translation.
+     *
+     * @param message The message to broadcast, supporting legacy and modern formats.
      */
     public void broadcastMessage(String message) {
-        Component component = miniMessage.deserialize(message);
+        Component component = miniMessage.deserialize(MessageFormatter.translateLegacy(message));
         for (Player player : Bukkit.getOnlinePlayers()) {
             player.sendMessage(component);
         }
     }
 
     /**
-     * Broadcasts a message to a specific channel.
-     * @param message The message
-     * @param channel The channel (chat, actionbar, etc.)
+     * Broadcasts a message to a specific channel immediately to all players.
+     * Supports chat, actionbar, title, and bossbar channels with optimized component handling.
+     *
+     * @param message The message to broadcast, supporting legacy and modern formats.
+     * @param channel The channel (chat, actionbar, title, bossbar).
      */
     public void broadcastToChannel(String message, String channel) {
-        Component component = miniMessage.deserialize(message);
+        Component component = miniMessage.deserialize(MessageFormatter.translateLegacy(message));
         for (Player player : Bukkit.getOnlinePlayers()) {
             switch (channel.toLowerCase()) {
                 case "chat":

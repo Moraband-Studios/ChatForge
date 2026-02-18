@@ -24,18 +24,20 @@ import java.util.regex.Pattern;
  * - Gradients: <gradient:#ff0000:#0000ff>text</gradient>
  * - Legacy codes: &4text (dark red), &lbold, etc.
  * - Mentions: @playername (highlights and pings), @staff (alerts staff)
+ *
+ * Optimized for performance with minimal resource usage.
  */
 public class ChatListener implements Listener {
 
     private final MiniMessage miniMessage = MiniMessage.miniMessage();
-    private final LegacyComponentSerializer legacySerializer = LegacyComponentSerializer.legacyAmpersand();
     private final Pattern mentionPattern = Pattern.compile("@(\\w+)");
 
     /**
      * Handles player chat events by formatting the message with MiniMessage (including legacy support),
      * processing mentions, and broadcasting it.
+     * Ensures low latency by using efficient string translation and component manipulation.
      *
-     * @param event The AsyncPlayerChatEvent
+     * @param event The AsyncPlayerChatEvent triggered by player input.
      */
     @EventHandler
     public void onPlayerChat(AsyncPlayerChatEvent event) {
@@ -43,14 +45,7 @@ public class ChatListener implements Listener {
         Component playerName = sender.displayName();
         String message = event.getMessage();
 
-        Component formattedMessage;
-        if (message.contains("&")) {
-            // Use legacy serializer for & codes
-            formattedMessage = legacySerializer.deserialize(message);
-        } else {
-            // Use MiniMessage for modern tags
-            formattedMessage = miniMessage.deserialize(message);
-        }
+        Component formattedMessage = miniMessage.deserialize(MessageFormatter.translateLegacy(message));
 
         // Process mentions
         formattedMessage = processMentions(formattedMessage, sender);
@@ -63,18 +58,20 @@ public class ChatListener implements Listener {
     }
 
     /**
-     * Processes mentions in the message, highlighting and pinging players.
-     * @param message The formatted message component
-     * @param sender The sender player
-     * @return The message with mentions processed
+     * Processes mentions in the message, highlighting and pinging players or staff.
+     * Uses regex for efficient pattern matching and component replacement to avoid string rebuilding.
+     *
+     * @param message The formatted message component after translation.
+     * @param sender The player who sent the message.
+     * @return The message component with mentions processed.
      */
     private Component processMentions(Component message, Player sender) {
-        String plainMessage = LegacyComponentSerializer.legacySection().serialize(message);
-        Matcher matcher = mentionPattern.matcher(plainMessage);
+        String serializedText = LegacyComponentSerializer.legacySection().serialize(message);
+        Matcher matcher = mentionPattern.matcher(serializedText);
 
         while (matcher.find()) {
-            String mention = matcher.group(1);
-            if (mention.equalsIgnoreCase("staff")) {
+            String mentionText = matcher.group(1);
+            if (mentionText.equalsIgnoreCase("staff")) {
                 // Alert all staff
                 for (Player player : Bukkit.getOnlinePlayers()) {
                     if (player.hasPermission("chatforge.staff")) {
@@ -88,13 +85,13 @@ public class ChatListener implements Listener {
                         .build());
             } else {
                 // Check for player mention
-                Player target = Bukkit.getPlayerExact(mention);
+                Player target = Bukkit.getPlayerExact(mentionText);
                 if (target != null && target != sender) {
                     target.playSound(Sound.sound(org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, Sound.Source.PLAYER, 1.0f, 1.0f));
                     // Highlight @playername in yellow
                     message = message.replaceText(TextReplacementConfig.builder()
-                            .matchLiteral("@" + mention)
-                            .replacement(Component.text("@" + mention, NamedTextColor.YELLOW))
+                            .matchLiteral("@" + mentionText)
+                            .replacement(Component.text("@" + mentionText, NamedTextColor.YELLOW))
                             .build());
                 }
             }

@@ -9,7 +9,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
-
+import net.kyori.adventure.sound.Sound;
 import java.time.Duration;
 import java.util.List;
 
@@ -25,23 +25,33 @@ public class AnnouncementManager {
     private final long intervalTicks;
     private final String channel;
     private int currentIndex = 0;
+    private final boolean enable_announcements;
+    private final boolean enable_announcement_ping;
+    private final Component announcement_prefix_component;
 
     /**
      * Constructor for AnnouncementManager.
-     * Initializes the manager with plugin configuration for announcements, interval, and channel.
-     * Schedules the announcement task to run asynchronously.
+     * Initializes with toggles and prefix.
      *
-     * @param plugin The main plugin instance for configuration and scheduling.
+     * @param plugin The main plugin instance.
+     * @param enable_announcements Whether to enable announcements.
+     * @param enable_announcement_ping Whether to ping on announcements.
+     * @param announcement_prefix The prefix string for announcements.
      */
-    public AnnouncementManager(JavaPlugin plugin) {
+    public AnnouncementManager(JavaPlugin plugin, boolean enable_announcements, boolean enable_announcement_ping, String announcement_prefix) {
         this.plugin = plugin;
+        this.enable_announcements = enable_announcements;
+        this.enable_announcement_ping = enable_announcement_ping;
+        this.announcement_prefix_component = miniMessage.deserialize(announcement_prefix);
+
         FileConfiguration config = plugin.getConfig();
         this.announcements = config.getStringList("announcements");
         this.intervalTicks = config.getInt("announcement-interval", 5) * 1200L; // Convert minutes to ticks
-
         this.channel = config.getString("channel", "chat").toLowerCase();
 
-        startScheduler();
+        if (enable_announcements) {
+            startScheduler();
+        }
     }
 
     /**
@@ -89,20 +99,21 @@ public class AnnouncementManager {
                                                    .replace("%memory%", String.valueOf(Runtime.getRuntime().freeMemory() / 1024 / 1024));
 
             Component component = miniMessage.deserialize(MessageFormatter.translateLegacy(personalizedMessage));
+            Component fullComponent = announcement_prefix_component.append(component);
 
             switch (channel) {
                 case "chat":
-                    player.sendMessage(component);
+                    player.sendMessage(fullComponent);
                     break;
                 case "actionbar":
-                    player.sendActionBar(component);
+                    player.sendActionBar(fullComponent);
                     break;
                 case "title":
-                    Title title = Title.title(Component.empty(), component, Title.Times.times(Duration.ofSeconds(1), Duration.ofSeconds(3), Duration.ofSeconds(1)));
+                    Title title = Title.title(Component.empty(), fullComponent, Title.Times.times(Duration.ofSeconds(1), Duration.ofSeconds(3), Duration.ofSeconds(1)));
                     player.showTitle(title);
                     break;
                 case "bossbar":
-                    BossBar bossBar = BossBar.bossBar(component, 1.0f, BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
+                    BossBar bossBar = BossBar.bossBar(fullComponent, 1.0f, BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
                     player.showBossBar(bossBar);
                     // Hide after 5 seconds
                     new BukkitRunnable() {
@@ -112,6 +123,12 @@ public class AnnouncementManager {
                         }
                     }.runTaskLater(plugin, 100L); // 5 seconds
                     break;
+            }
+        }
+
+        if (enable_announcement_ping) {
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                player.playSound(Sound.sound(org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, Sound.Source.MASTER, 1.0f, 1.0f));
             }
         }
 

@@ -31,6 +31,25 @@ public class ChatListener implements Listener {
 
     private final MiniMessage miniMessage = MiniMessage.miniMessage();
     private final Pattern mentionPattern = Pattern.compile("@(\\w+)");
+    private final boolean enable_mentions;
+    private final boolean enable_chat_override;
+    private final boolean enable_papi_chat;
+    private final String chatFormat;
+
+    /**
+     * Constructor for ChatListener with toggles.
+     *
+     * @param enable_mentions Whether to process mentions.
+     * @param enable_chat_override Whether to override chat formatting.
+     * @param enable_papi_chat Whether to apply PAPI placeholders in chat.
+     * @param chatFormat The custom chat format string.
+     */
+    public ChatListener(boolean enable_mentions, boolean enable_chat_override, boolean enable_papi_chat, String chatFormat) {
+        this.enable_mentions = enable_mentions;
+        this.enable_chat_override = enable_chat_override;
+        this.enable_papi_chat = enable_papi_chat;
+        this.chatFormat = chatFormat;
+    }
 
     /**
      * Handles player chat events by formatting the message with MiniMessage (including legacy support),
@@ -41,20 +60,38 @@ public class ChatListener implements Listener {
      */
     @EventHandler
     public void onPlayerChat(AsyncPlayerChatEvent event) {
+        if (!enable_chat_override) {
+            return; // Let other plugins handle if override is disabled
+        }
+
         Player sender = event.getPlayer();
-        Component playerName = sender.displayName();
         String message = event.getMessage();
 
-        Component formattedMessage = miniMessage.deserialize(MessageFormatter.translateLegacy(message));
+        // Apply basic placeholders
+        String formattedChat = chatFormat.replace("%username%", sender.getName()).replace("%message%", message);
 
-        // Process mentions
-        formattedMessage = processMentions(formattedMessage, sender);
+        // Apply PAPI placeholders if enabled
+        if (enable_papi_chat && Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            try {
+                Class<?> clazz = Class.forName("me.clip.placeholderapi.PlaceholderAPI");
+                java.lang.reflect.Method method = clazz.getMethod("setPlaceholders", Player.class, String.class);
+                formattedChat = (String) method.invoke(null, sender, formattedChat);
+            } catch (Exception e) {
+                // Ignore errors
+            }
+        }
 
-        Component fullMessage = playerName.append(Component.text(": ")).append(formattedMessage);
-        event.setMessage(""); // Clear the original message
-        event.setFormat(""); // Use custom format
-        sender.getServer().broadcast(fullMessage);
-        event.setCancelled(true); // Prevent default broadcasting
+        Component component = miniMessage.deserialize(MessageFormatter.translateLegacy(formattedChat));
+
+        // Process mentions if enabled
+        if (enable_mentions) {
+            component = processMentions(component, sender);
+        }
+
+        event.setMessage("");
+        event.setFormat("");
+        sender.getServer().broadcast(component);
+        event.setCancelled(true);
     }
 
     /**

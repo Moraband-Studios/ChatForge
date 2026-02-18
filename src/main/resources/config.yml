@@ -12,3 +12,19 @@ announcements:
 
 # Permission for admin commands
 admin-permission: "chatforge.admin"
+
+# Feature toggles
+enable_mentions: true
+enable_hex_commands: true
+enable_announcements: true
+enable_chat_override: false
+enable_papi_chat: false
+enable_announcement_ping: true
+
+# Prefixes for messages (supports MiniMessage)
+announcement_prefix: "<yellow><bold>★ </bold></yellow>"
+broadcast_prefix: "<gold><bold>★ </bold></gold>"
+
+# Chat format when override is enabled (supports PAPI placeholders like %username%, %message%)
+# Can either use hex, internal legacy (&) and gradients
+chat_format: "<gray>%username%</gray>: %message%"

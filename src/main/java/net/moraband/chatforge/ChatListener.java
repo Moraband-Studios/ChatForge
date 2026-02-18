@@ -9,8 +9,10 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.eclipse.sisu.Priority;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -58,7 +60,8 @@ public class ChatListener implements Listener {
      *
      * @param event The AsyncPlayerChatEvent triggered by player input.
      */
-    @EventHandler
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onPlayerChat(AsyncPlayerChatEvent event) {
         if (!enable_chat_override) {
             return; // Let other plugins handle if override is disabled
